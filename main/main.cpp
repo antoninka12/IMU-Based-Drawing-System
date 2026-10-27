@@ -12,6 +12,11 @@
 
 #include "low_pass.hpp"
 
+#include "driver/gpio.h"
+
+static constexpr gpio_num_t BUTTON_PIN = GPIO_NUM_27;
+static constexpr int64_t DEBOUNCE_US = 30000; // 30 ms
+
 #define TAG "MAIN"
 
 static constexpr gpio_num_t I2C_SDA_PIN = GPIO_NUM_21;
@@ -32,7 +37,6 @@ LowPassFilter filter_az(LP_ALPHA);
 extern "C" void app_main(void)
 {
     ESP_LOGI(TAG, "Starting application");
-
     /*
      * 1. I2C bus initialization
      */
@@ -87,10 +91,50 @@ extern "C" void app_main(void)
 
     uint32_t sequence_number = 0;
 
+    /*button*/
+    gpio_config_t buttonConfig = {};
+    buttonConfig.pin_bit_mask = 1ULL << BUTTON_PIN;
+    buttonConfig.mode = GPIO_MODE_INPUT;
+    buttonConfig.pull_up_en = GPIO_PULLUP_ENABLE;
+    buttonConfig.pull_down_en = GPIO_PULLDOWN_DISABLE;
+    buttonConfig.intr_type = GPIO_INTR_DISABLE;
+
+    ESP_ERROR_CHECK(gpio_config(&buttonConfig));
+
+    bool drawingEnabled = false; // Początkowo rysowanie OFF
+
+    int previousRawState = gpio_get_level(BUTTON_PIN);
+    int stableState = previousRawState;
+
+    int64_t lastChangeUs = esp_timer_get_time();
+
     /*
      * 4. Main measurement loop
      */
     while (true) {
+        const int rawState = gpio_get_level(BUTTON_PIN);
+        const int64_t nowUs = esp_timer_get_time();
+
+        // Zmiana surowego odczytu: zaczynamy odliczać debounce.
+        if (rawState != previousRawState) {
+            previousRawState = rawState;
+            lastChangeUs = nowUs;
+        }
+
+        // Stan musi pozostawać stabilny przez minimum 30 ms.
+        if (rawState != stableState &&
+            nowUs - lastChangeUs >= DEBOUNCE_US) {
+
+            stableState = rawState;
+
+            // Reagujemy tylko na wciśnięcie, nie na puszczenie.
+            if (stableState == 0) {
+                drawingEnabled = !drawingEnabled;
+
+                ESP_LOGI(TAG, "Rysowanie: %s",
+                        drawingEnabled ? "ON" : "OFF");
+            }
+        }
 
         AZ_bmi160::CalibratedSample Calsample{};
         AZ_bmi160::CalibratedSample filtered_sample{};
@@ -129,32 +173,34 @@ extern "C" void app_main(void)
          *
          * sequence,timestamp,gx,gy,gz,ax,ay,az
          */
-        char data[128];
+   char data[192];
 
-       snprintf(
-            data,
-            sizeof(data),
-            "%lu,%lld,"
-            "%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,"
-            "%.4f,%.4f,%.4f,%.4f,%.4f,%.4f\n",
+    snprintf(
+        data,
+        sizeof(data),
+        "%lu,%lld,"
+        "%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,"
+        "%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%d\n",
 
-            static_cast<unsigned long>(sequence_number),
-            static_cast<long long>(timestamp_us),
+        static_cast<unsigned long>(sequence_number),
+        static_cast<long long>(timestamp_us),
 
-            Calsample.gx,
-            Calsample.gy,
-            Calsample.gz,
-            Calsample.ax,
-            Calsample.ay,
-            Calsample.az,
+        Calsample.gx,
+        Calsample.gy,
+        Calsample.gz,
+        Calsample.ax,
+        Calsample.ay,
+        Calsample.az,
 
-            filtered_sample.gx,
-            filtered_sample.gy,
-            filtered_sample.gz,
-            filtered_sample.ax,
-            filtered_sample.ay,
-            filtered_sample.az
-        );
+        filtered_sample.gx,
+        filtered_sample.gy,
+        filtered_sample.gz,
+        filtered_sample.ax,
+        filtered_sample.ay,
+        filtered_sample.az,
+
+        drawingEnabled ? 1 : 0
+    );
         /*
          * Local debug log
          */
