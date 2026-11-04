@@ -308,15 +308,13 @@ size_t snmp_process_packet(const uint8_t *packet, size_t packet_len,
     for (size_t i = result_count; i > 0; --i)
         if (!write_binding(&w, &results[i - 1])) return 0;
     if (!header(&w, 0x30, w.used - start)) return 0;
-    start = w.used;
     if (!signed_integer_tlv(&w, error_index) ||
         !signed_integer_tlv(&w, error_status) ||
         !signed_integer_tlv(&w, request_id) ||
-        !header(&w, RESPONSE, w.used - start)) return 0;
-    start = w.used;
+        !header(&w, RESPONSE, w.used)) return 0;
     if (!put(&w, comm.ptr, comm.len) || !header(&w, 0x04, comm.len) ||
         !signed_integer_tlv(&w, 1) ||
-        !header(&w, 0x30, w.used - start)) return 0;
+        !header(&w, 0x30, w.used)) return 0;
     memmove(reply, reply + reply_capacity - w.used, w.used);
     if (reset && !error_status) reset_statistics();
     return w.used;
