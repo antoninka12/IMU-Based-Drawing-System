@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "nvs_flash.h"
+#include "diagnostics.h"
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -118,7 +119,7 @@ static int gatt_service_initialization(void){
 static void gatt_svr_subscribe_cb(struct ble_gap_event *event){
     if(event->subscribe.attr_handle ==imu_val_handle){
         imu_conn_handle=event->subscribe.conn_handle;
-        imu_notify_enabled=event->subscribe.cur_notify;
+        __atomic_store_n(&imu_notify_enabled, (bool)event->subscribe.cur_notify, __ATOMIC_RELAXED);
 
         if(!imu_notify_enabled){
             ESP_LOGE(TAG, "IMU devices notifications are disabled");
@@ -194,15 +195,15 @@ static int gap_event_handler(struct ble_gap_event *event, void *arg)
 
     case BLE_GAP_EVENT_CONNECT:
         if (event->connect.status == 0) {
-            imu_connected = true;
+            __atomic_store_n(&imu_connected, true, __ATOMIC_RELAXED);
             imu_conn_handle = event->connect.conn_handle;
 
             ESP_LOGI(TAG,
                      "BLE connected; conn_handle=%d",
                      imu_conn_handle);
         } else {
-            imu_connected = false;
-            imu_notify_enabled = false;
+            __atomic_store_n(&imu_connected, false, __ATOMIC_RELAXED);
+            __atomic_store_n(&imu_notify_enabled, false, __ATOMIC_RELAXED);
             imu_conn_handle = BLE_HS_CONN_HANDLE_NONE;
 
             ESP_LOGE(TAG,
@@ -218,8 +219,8 @@ static int gap_event_handler(struct ble_gap_event *event, void *arg)
                  "BLE disconnected; reason=%d",
                  event->disconnect.reason);
 
-        imu_connected = false;
-        imu_notify_enabled = false;
+        __atomic_store_n(&imu_connected, false, __ATOMIC_RELAXED);
+        __atomic_store_n(&imu_notify_enabled, false, __ATOMIC_RELAXED);
         imu_conn_handle = BLE_HS_CONN_HANDLE_NONE;
 
         start_advertising();
@@ -360,12 +361,12 @@ void ble_sending_data(const char *data)
         return;
     }
 
-    if (!imu_connected) {
+    if (!__atomic_load_n(&imu_connected, __ATOMIC_RELAXED)) {
         ESP_LOGW(TAG, "Cannot send data: BLE client is not connected");
         return;
     }
 
-    if (!imu_notify_enabled) {
+    if (!__atomic_load_n(&imu_notify_enabled, __ATOMIC_RELAXED)) {
         ESP_LOGW(TAG, "Cannot send data: notifications are not enabled");
         return;
     }
@@ -388,11 +389,12 @@ void ble_sending_data(const char *data)
         return;
     }
 
+    diagnostics_ble_notification_queued(); // NimBLE accepted the notification (rc == 0)
     ESP_LOGI(TAG, "BLE data sent: %s", data);
 }
 
 
 bool ble_is_connected(void)
 {
-    return imu_connected;
+    return __atomic_load_n(&imu_connected, __ATOMIC_RELAXED);
 }

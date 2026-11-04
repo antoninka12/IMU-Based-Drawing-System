@@ -1,6 +1,8 @@
 #include "ble.hpp"
 #include "i2c.hpp"
 #include "bmi160.hpp"
+#include "diagnostics.h"
+#include "snmp_monitor.h"
 
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -23,6 +25,7 @@ static constexpr gpio_num_t I2C_SDA_PIN = GPIO_NUM_21;
 static constexpr gpio_num_t I2C_SCL_PIN = GPIO_NUM_22;
 
 static constexpr uint8_t BMI160_ADDRESS = 0x68;
+static constexpr uint32_t IMU_SAMPLE_PERIOD_MS = 20; // nominal 50 Hz; BMI160 ODR = 50 Hz
 
 constexpr float LP_ALPHA = 0.5f;
 
@@ -89,6 +92,12 @@ extern "C" void app_main(void)
 
     ESP_LOGI(TAG, "BLE initialized");
 
+    /* SNMP/Wi-Fi are optional diagnostics and never stop the BLE/IMU path. */
+    err = snmp_monitor_start(ble_is_connected, 1000 / IMU_SAMPLE_PERIOD_MS);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "SNMP initialization failed: %s", esp_err_to_name(err));
+    }
+
     uint32_t sequence_number = 0;
 
     /*button*/
@@ -142,6 +151,7 @@ extern "C" void app_main(void)
         err = imu.readCalibrated(Calsample);
 
         if (err != ESP_OK) {
+            diagnostics_bmi160_i2c_error(); // readCalibrated failed on BMI160 I2C read
             ESP_LOGE(
                 TAG,
                 "BMI160 read failed: %s",
@@ -151,6 +161,7 @@ extern "C" void app_main(void)
             vTaskDelay(pdMS_TO_TICKS(100));
             continue;
         }
+        diagnostics_imu_sample_ok();
 
         /*
          * Low-pass filtering
@@ -220,6 +231,6 @@ extern "C" void app_main(void)
          *
          * 1000 ms / 50 = 20 ms
          */
-        vTaskDelay(pdMS_TO_TICKS(20));
+        vTaskDelay(pdMS_TO_TICKS(IMU_SAMPLE_PERIOD_MS));
     }
 }

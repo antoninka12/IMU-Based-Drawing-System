@@ -1,0 +1,5 @@
+# A reproducible starting profile for ESP32-WROOM-32 (ESP-IDF 5.5.x).
+# No Wi-Fi credentials here; configure_snmp.ps1 updates the ignored sdkconfig.
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_ESP_COEX_SW_COEXIST_ENABLE=y

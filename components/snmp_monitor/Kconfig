@@ -1,0 +1,13 @@
+menu "SNMP diagnostics (local Wi-Fi)"
+    config SNMP_MONITOR_WIFI_SSID
+        string "Wi-Fi station SSID (set locally, not in Git)"
+        default ""
+
+    config SNMP_MONITOR_WIFI_PASSWORD
+        string "Wi-Fi station password (set locally, not in Git)"
+        default ""
+
+    config SNMP_MONITOR_COMMUNITY
+        string "SNMP v2c community (lab network only)"
+        default "public"
+endmenu

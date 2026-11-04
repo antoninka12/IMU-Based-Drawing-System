@@ -1,0 +1,59 @@
+IMU-DRAWING-DEMO-MIB DEFINITIONS ::= BEGIN
+
+IMPORTS
+    OBJECT-TYPE, Counter32, Gauge32, TimeTicks, experimental FROM SNMPv2-SMI;
+
+-- Locally chosen experimental subtree; no IANA enterprise number is claimed.
+imuDrawingDemo OBJECT IDENTIFIER ::= { experimental 9999 }
+diagnostics    OBJECT IDENTIFIER ::= { imuDrawingDemo 1 }
+
+deviceUptime OBJECT-TYPE
+    SYNTAX TimeTicks
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION "Time since ESP32 boot, in hundredths of a second; wraps as TimeTicks."
+    ::= { diagnostics 1 }
+
+imuSampleCount OBJECT-TYPE
+    SYNTAX Counter32
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION "Successful BMI160 calibrated sample reads since boot or statistics reset."
+    ::= { diagnostics 2 }
+
+i2cErrorCount OBJECT-TYPE
+    SYNTAX Counter32
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION "Failed BMI160 I2C sample reads since boot or statistics reset."
+    ::= { diagnostics 3 }
+
+blePacketCount OBJECT-TYPE
+    SYNTAX Counter32
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION "NimBLE notification enqueue calls returning success, not RF delivery ACKs."
+    ::= { diagnostics 4 }
+
+bleConnected OBJECT-TYPE
+    SYNTAX INTEGER { disconnected(0), connected(1) }
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION "Connection state from the existing NimBLE GAP connection flag."
+    ::= { diagnostics 5 }
+
+imuSamplingRateHz OBJECT-TYPE
+    SYNTAX Gauge32
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION "Nominal sampling-loop target (50 Hz), not measured instantaneous throughput."
+    ::= { diagnostics 6 }
+
+resetStatistics OBJECT-TYPE
+    SYNTAX INTEGER (0..1)
+    MAX-ACCESS read-write
+    STATUS current
+    DESCRIPTION "GET always returns 0; SET to 1 clears only three diagnostic counters."
+    ::= { diagnostics 7 }
+
+END
