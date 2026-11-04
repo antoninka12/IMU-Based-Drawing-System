@@ -76,3 +76,22 @@ Desktop.ini
 *.workspace # General workspace files, can be from various tools
 *.suo       # Visual Studio Solution User Options
 *.sln.docstates # Visual Studio
+
+
+# Local Python scripts
+/ble_imu_logger.py
+
+# Measurement data
+/calibrated.zip
+/calibrated/
+/data copy/
+/data.zip
+/data/
+/imu_filtered.csv
+/imu_raw.csv
+/main/dane.txt
+
+# Experimental firmware files
+/main/main_button.cpp
+/main/mainbmi.cpp
+/main/maintest.cpp
