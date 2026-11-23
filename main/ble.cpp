@@ -87,8 +87,7 @@ static const struct ble_gatt_svc_def gatt_svr_svcs[] = {
     return 0;
 }
 
-    /*Wzoruj się na:
-gatt_svc.c → funkcja int gatt_svc_init(void)*/
+
 static int gatt_service_initialization(void){
 
     int support_variable;
