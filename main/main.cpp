@@ -215,7 +215,7 @@ extern "C" void app_main(void)
         /*
          * Local debug log
          */
-        ESP_LOGI(TAG, "%s", data);
+       // ESP_LOGI(TAG, "%s", data);
 
         /*
          * Send through BLE only when client is connected
